@@ -17,35 +17,26 @@
         <span>DYNAMIC <b>RED</b></span>
       </div>
 
-      <div class="tabs-container" id="tabs-container">
-        <div class="tab active" data-tab="speed-dial">
-          <span>⚡ Speed Dial</span>
-          <button class="close-tab" title="Закрыть">×</button>
-        </div>
-        <div class="tab" data-tab="github">
-          <span>🐙 GitHub: Dynamic RED</span>
-          <button class="close-tab" title="Закрыть">×</button>
-        </div>
-      </div>
+      <div class="tabs-container" id="tabs-container"></div>
 
       <button class="new-tab-btn" id="new-tab-btn" title="Новая вкладка">+</button>
 
       <div class="window-controls">
-        <span class="win-btn">—</span>
-        <span class="win-btn">□</span>
-        <span class="win-btn close">×</span>
+        <button class="win-btn" id="win-min" title="Свернуть">—</button>
+        <button class="win-btn" id="win-max" title="Развернуть">□</button>
+        <button class="win-btn close" id="win-close" title="Закрыть">×</button>
       </div>
     </header>
 
     <div class="toolbar">
       <div class="nav-btns">
-        <button id="btn-back">←</button>
-        <button id="btn-forward">→</button>
-        <button id="btn-reload">↻</button>
+        <button id="btn-back" title="Назад">←</button>
+        <button id="btn-forward" title="Вперёд">→</button>
+        <button id="btn-reload" title="Обновить">↻</button>
       </div>
       <div class="url-bar">
         <span class="lock-icon">🔒</span>
-        <input type="text" id="url-input" value="dynamic://speed-dial" placeholder="Введите адрес или поисковый запрос...">
+        <input type="text" id="url-input" value="dynamic://speed-dial" placeholder="Введите URL (например, https://youtube.com) или запрос...">
       </div>
       <div class="theme-switcher">
         <button class="theme-dot red" data-set-theme="red" title="Dynamic Red"></button>
