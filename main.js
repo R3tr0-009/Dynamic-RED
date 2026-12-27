@@ -1,32 +1,27 @@
-name: Build Dynamic RED EXE
+const { app, BrowserWindow } = require('electron');
+const path = require('path');
 
-on:
-  push:
-    branches: [ "main" ]
-  workflow_dispatch:
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    backgroundColor: '#0a0a0e',
+    icon: path.join(__dirname, 'avatar.svg'),
+    webPreferences: {
+      contextIsolation: true
+    }
+  });
 
-jobs:
-  build-win:
-    runs-on: windows-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+  win.loadFile('index.html');
+}
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
+app.whenReady().then(() => {
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Windows installer
-        run: npm run dist:win
-
-      - name: Upload EXE Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Dynamic-RED-Windows
-          path: release/*.exe
-          retention-days: 30
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
