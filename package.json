@@ -1,7 +1,8 @@
 {
   "name": "dynamic-red",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Dynamic RED gaming browser shell",
+  "author": "R3tr0-009",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -9,7 +10,9 @@
   },
   "devDependencies": {
     "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "png-to-ico": "^3.0.1",
+    "sharp": "^0.33.5"
   },
   "build": {
     "appId": "com.r3tr0009.dynamicred",
@@ -23,7 +26,8 @@
       "style.css",
       "script.js",
       "avatar.svg",
-      "README.md"
+      "README.md",
+      "build/icon.ico"
     ],
     "win": {
       "target": "nsis",
