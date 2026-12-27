@@ -27,8 +27,9 @@ jobs:
           node -e "
             const fs = require('fs');
             const sharp = require('sharp');
-            const pngToIco = require('png-to-ico');
             (async () => {
+              const mod = await import('png-to-ico');
+              const pngToIco = mod.default || mod;
               const svg = fs.readFileSync('avatar.svg');
               const png256 = await sharp(svg, { density: 300 }).resize(256, 256).png().toBuffer();
               fs.writeFileSync('build/icon-256.png', png256);
