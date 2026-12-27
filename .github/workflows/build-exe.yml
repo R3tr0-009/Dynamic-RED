@@ -1,0 +1,51 @@
+name: Build Dynamic RED EXE
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Create Windows icon from avatar.svg
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 256, 256
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.Clear([System.Drawing.Color]::FromArgb(255, 10, 10, 14))
+          $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 255, 0, 60), 16)
+          $g.DrawRectangle($pen, 36, 36, 184, 184)
+          $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 0, 60))
+          $g.FillEllipse($brush, 96, 96, 64, 64)
+          $iconHandle = $bmp.GetHicon()
+          $icon = [System.Drawing.Icon]::FromHandle($iconHandle)
+          $fs = [System.IO.File]::OpenWrite("build/icon.ico")
+          $icon.Save($fs)
+          $fs.Close()
+          $g.Dispose()
+          $bmp.Dispose()
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows EXE
+        run: npm run dist:win
+
+      - name: Upload EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dynamic-RED-EXE
+          path: release/*.exe
+          retention-days: 30
