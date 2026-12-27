@@ -17,28 +17,25 @@ jobs:
         with:
           node-version: 20
 
-      - name: Create Windows icon from avatar.svg
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build icon.ico from avatar.svg
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build | Out-Null
-          Add-Type -AssemblyName System.Drawing
-          $bmp = New-Object System.Drawing.Bitmap 256, 256
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.Clear([System.Drawing.Color]::FromArgb(255, 10, 10, 14))
-          $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 255, 0, 60), 16)
-          $g.DrawRectangle($pen, 36, 36, 184, 184)
-          $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 0, 60))
-          $g.FillEllipse($brush, 96, 96, 64, 64)
-          $iconHandle = $bmp.GetHicon()
-          $icon = [System.Drawing.Icon]::FromHandle($iconHandle)
-          $fs = [System.IO.File]::OpenWrite("build/icon.ico")
-          $icon.Save($fs)
-          $fs.Close()
-          $g.Dispose()
-          $bmp.Dispose()
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+          node -e "
+            const fs = require('fs');
+            const sharp = require('sharp');
+            const pngToIco = require('png-to-ico');
+            (async () => {
+              const svg = fs.readFileSync('avatar.svg');
+              const png256 = await sharp(svg, { density: 300 }).resize(256, 256).png().toBuffer();
+              fs.writeFileSync('build/icon-256.png', png256);
+              const ico = await pngToIco(png256);
+              fs.writeFileSync('build/icon.ico', ico);
+            })().catch((e) => { console.error(e); process.exit(1); });
+          "
 
       - name: Build Windows EXE
         run: npx electron-builder --win --x64 --publish never
