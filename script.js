@@ -1,68 +1,179 @@
+const { ipcRenderer } = require('electron');
+
 const viewport = document.getElementById('viewport');
 const urlInput = document.getElementById('url-input');
 const tabsContainer = document.getElementById('tabs-container');
 const gxPanel = document.getElementById('gx-panel');
 
-function renderPage(page) {
-  if (page === 'github') {
-    urlInput.value = 'github.com/R3tr0-009/Dynamic-RED';
-    viewport.innerHTML = `
-      <div class="github-box">
-        <img src="avatar.svg" alt="Dynamic RED Logo">
-        <h2>Dynamic RED Repository</h2>
-        <p style="color:var(--text-muted); margin-top:8px;">
-          Сборка Windows .exe собирается автоматически в GitHub Actions (Artifacts -> Dynamic-RED-EXE).
-        </p>
-      </div>
-    `;
+let tabs = [];
+let activeTabId = null;
+let counter = 0;
+
+function normalizeUrl(raw) {
+  const val = raw.trim();
+  if (!val) return 'dynamic://speed-dial';
+  if (val.startsWith('dynamic://')) return val;
+  if (/^https?:\/\//i.test(val)) return val;
+  if (val.includes('.') && !val.includes(' ')) return 'https://' + val;
+  return 'https://www.google.com/search?q=' + encodeURIComponent(val);
+}
+
+function createSpeedDialElement(tab) {
+  const wrap = document.createElement('div');
+  wrap.className = 'tab-pane speed-wrap';
+  wrap.innerHTML = `
+    <div class="hero">
+      <h1>DYNAMIC <span>RED</span></h1>
+      <p>Gaming Browser • Cyber Edition</p>
+    </div>
+    <div class="speed-grid">
+      <div class="tile" data-url="https://www.youtube.com"><span class="icon">▶️</span>YouTube</div>
+      <div class="tile" data-url="https://github.com/R3tr0-009/Dynamic-RED"><span class="icon">🐙</span>GitHub</div>
+      <div class="tile" data-url="https://www.twitch.tv"><span class="icon">🟣</span>Twitch</div>
+      <div class="tile" data-url="https://discord.com/app"><span class="icon">💬</span>Discord</div>
+    </div>
+  `;
+  wrap.querySelectorAll('.tile').forEach((tile) => {
+    tile.addEventListener('click', () => navigateTab(tab.id, tile.dataset.url));
+  });
+  return wrap;
+}
+
+function createTab(url = 'dynamic://speed-dial', title = '⚡ Speed Dial') {
+  const id = 'tab-' + (++counter);
+  const tabEl = document.createElement('div');
+  tabEl.className = 'tab';
+  tabEl.innerHTML = `<span>${title}</span><button class="close-tab" title="Закрыть">×</button>`;
+
+  const tab = { id, url, title, tabEl, paneEl: null, isWebview: false };
+  tabs.push(tab);
+  tabsContainer.appendChild(tabEl);
+
+  tabEl.addEventListener('click', (e) => {
+    if (e.target.classList.contains('close-tab')) {
+      closeTab(id);
+      return;
+    }
+    activateTab(id);
+  });
+
+  renderTabPane(tab, url);
+  activateTab(id);
+  return tab;
+}
+
+function renderTabPane(tab, url) {
+  if (tab.paneEl) tab.paneEl.remove();
+
+  if (url === 'dynamic://speed-dial') {
+    tab.isWebview = false;
+    tab.url = url;
+    tab.title = '⚡ Speed Dial';
+    tab.tabEl.querySelector('span').textContent = tab.title;
+    tab.paneEl = createSpeedDialElement(tab);
   } else {
-    urlInput.value = 'dynamic://speed-dial';
-    viewport.innerHTML = `
-      <div class="hero">
-        <h1>DYNAMIC <span>RED</span></h1>
-        <p>Gaming Browser • Cyber Edition</p>
-      </div>
-      <div class="speed-grid">
-        <a class="tile" href="https://github.com/R3tr0-009/Dynamic-RED" target="_blank"><span class="icon">🐙</span>GitHub</a>
-        <a class="tile" href="https://youtube.com" target="_blank"><span class="icon">▶️</span>YouTube</a>
-        <a class="tile" href="https://twitch.tv" target="_blank"><span class="icon">🟣</span>Twitch</a>
-        <a class="tile" href="https://discord.com" target="_blank"><span class="icon">💬</span>Discord</a>
-      </div>
-    `;
+    tab.isWebview = true;
+    tab.url = url;
+    const wv = document.createElement('webview');
+    wv.className = 'tab-pane';
+    wv.setAttribute('src', url);
+    wv.setAttribute('allowpopups', '');
+
+    wv.addEventListener('page-title-updated', (e) => {
+      tab.title = e.title || url;
+      tab.tabEl.querySelector('span').textContent = tab.title;
+    });
+    wv.addEventListener('did-navigate', (e) => {
+      tab.url = e.url;
+      if (activeTabId === tab.id) urlInput.value = e.url;
+    });
+    wv.addEventListener('did-navigate-in-page', (e) => {
+      tab.url = e.url;
+      if (activeTabId === tab.id) urlInput.value = e.url;
+    });
+
+    tab.paneEl = wv;
+  }
+
+  viewport.appendChild(tab.paneEl);
+  if (activeTabId === tab.id) tab.paneEl.classList.add('active');
+}
+
+function navigateTab(id, rawUrl) {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return;
+  const url = normalizeUrl(rawUrl);
+  if (url === 'dynamic://speed-dial') {
+    renderTabPane(tab, url);
+  } else if (tab.isWebview && tab.paneEl && typeof tab.paneEl.loadURL === 'function') {
+    tab.url = url;
+    tab.paneEl.loadURL(url);
+  } else {
+    renderTabPane(tab, url);
+  }
+  if (activeTabId === id) urlInput.value = url;
+}
+
+function activateTab(id) {
+  activeTabId = id;
+  tabs.forEach((t) => {
+    const isActive = t.id === id;
+    t.tabEl.classList.toggle('active', isActive);
+    if (t.paneEl) t.paneEl.classList.toggle('active', isActive);
+    if (isActive) urlInput.value = t.url;
+  });
+}
+
+function closeTab(id) {
+  if (tabs.length === 1) {
+    navigateTab(id, 'dynamic://speed-dial');
+    return;
+  }
+  const idx = tabs.findIndex((t) => t.id === id);
+  if (idx === -1) return;
+  const [removed] = tabs.splice(idx, 1);
+  removed.tabEl.remove();
+  if (removed.paneEl) removed.paneEl.remove();
+  if (activeTabId === id) {
+    const next = tabs[Math.max(0, idx - 1)];
+    activateTab(next.id);
   }
 }
 
-renderPage('speed-dial');
+document.getElementById('new-tab-btn').addEventListener('click', () => createTab());
+document.getElementById('open-github-btn').addEventListener('click', () => createTab('https://github.com/R3tr0-009/Dynamic-RED', '🐙 GitHub'));
 
-tabsContainer.addEventListener('click', (e) => {
-  const tab = e.target.closest('.tab');
+urlInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && activeTabId) navigateTab(activeTabId, urlInput.value);
+});
+
+document.getElementById('btn-back').addEventListener('click', () => {
+  const tab = tabs.find((t) => t.id === activeTabId);
+  if (tab && tab.isWebview && tab.paneEl.canGoBack()) tab.paneEl.goBack();
+});
+document.getElementById('btn-forward').addEventListener('click', () => {
+  const tab = tabs.find((t) => t.id === activeTabId);
+  if (tab && tab.isWebview && tab.paneEl.canGoForward()) tab.paneEl.goForward();
+});
+document.getElementById('btn-reload').addEventListener('click', () => {
+  const tab = tabs.find((t) => t.id === activeTabId);
   if (!tab) return;
-  if (e.target.classList.contains('close-tab')) {
-    if (tabsContainer.children.length > 1) tab.remove();
-    return;
-  }
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  tab.classList.add('active');
-  renderPage(tab.dataset.tab);
+  if (tab.isWebview) tab.paneEl.reload();
+  else renderTabPane(tab, tab.url);
 });
 
-document.getElementById('new-tab-btn').addEventListener('click', () => {
-  const t = document.createElement('div');
-  t.className = 'tab';
-  t.dataset.tab = 'speed-dial';
-  t.innerHTML = `<span>⚡ Новая вкладка</span><button class="close-tab">×</button>`;
-  tabsContainer.appendChild(t);
-  t.click();
-});
+ipcRenderer.on('open-in-new-tab', (_event, url) => createTab(url, '🌐 Загрузка...'));
+
+document.getElementById('win-min').addEventListener('click', () => ipcRenderer.send('win-action', 'minimize'));
+document.getElementById('win-max').addEventListener('click', () => ipcRenderer.send('win-action', 'maximize'));
+document.getElementById('win-close').addEventListener('click', () => ipcRenderer.send('win-action', 'close'));
 
 document.getElementById('toggle-gx').addEventListener('click', (e) => {
   gxPanel.classList.toggle('open');
   e.currentTarget.classList.toggle('active');
 });
 
-document.getElementById('open-github-btn').addEventListener('click', () => renderPage('github'));
-
-document.querySelectorAll('.theme-dot').forEach(dot => {
+document.querySelectorAll('.theme-dot').forEach((dot) => {
   dot.addEventListener('click', () => {
     document.body.dataset.theme = dot.dataset.setTheme;
   });
@@ -99,14 +210,13 @@ const particles = Array.from({ length: 50 }, () => ({
   dy: (Math.random() - 0.5) * 0.6
 }));
 
-document.getElementById('toggle-fx').addEventListener('click', () => fxEnabled = !fxEnabled);
+document.getElementById('toggle-fx').addEventListener('click', () => (fxEnabled = !fxEnabled));
 
 function animate() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (fxEnabled) {
-    const color = getComputedStyle(document.body).getPropertyValue('--accent').trim();
-    ctx.fillStyle = color;
-    particles.forEach(p => {
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--accent').trim();
+    particles.forEach((p) => {
       p.x += p.dx;
       p.y += p.dy;
       if (p.x < 0 || p.x > canvas.width) p.dx *= -1;
@@ -119,3 +229,5 @@ function animate() {
   requestAnimationFrame(animate);
 }
 animate();
+
+createTab('dynamic://speed-dial', '⚡ Speed Dial');
