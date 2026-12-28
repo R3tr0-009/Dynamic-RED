@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="avatar.svg">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-theme="red">
+<body data-theme="red" data-search-style="pill">
   <canvas id="bg-canvas"></canvas>
 
   <div class="browser-window">
@@ -34,25 +34,28 @@
         <button id="btn-forward" title="Вперёд">→</button>
         <button id="btn-reload" title="Обновить">↻</button>
       </div>
-      <div class="url-bar">
+      <div class="url-bar search-style-target">
         <span class="lock-icon">🔒</span>
         <input type="text" id="url-input" value="dynamic://speed-dial" placeholder="Введите URL (например, https://youtube.com) или запрос...">
       </div>
-      <div class="theme-switcher">
+      <div class="theme-switcher" id="quick-theme-dots">
         <button class="theme-dot red" data-set-theme="red" title="Dynamic Red"></button>
+        <button class="theme-dot jdm" data-set-theme="jdm" title="JDM Racing"></button>
         <button class="theme-dot purple" data-set-theme="purple" title="Cyber Purple"></button>
         <button class="theme-dot cyan" data-set-theme="cyan" title="Neon Cyan"></button>
-        <button class="theme-dot amber" data-set-theme="amber" title="Solar Amber"></button>
       </div>
     </div>
 
     <div class="workspace">
       <aside class="sidebar">
         <button class="side-btn active" id="toggle-gx" title="GX Control">⚡</button>
+        <button class="side-btn" id="toggle-settings" title="Настройки браузера">⚙️</button>
+        <button class="side-btn" id="open-jdm-btn" title="JDM Racing Press">🏎️</button>
         <button class="side-btn" id="open-github-btn" title="GitHub Репозиторий">🐙</button>
         <button class="side-btn" id="toggle-fx" title="Анимация фона">✨</button>
       </aside>
 
+      <!-- Панель GX Control -->
       <section class="gx-panel open" id="gx-panel">
         <h3>GX CONTROL</h3>
         <div class="gx-card">
@@ -68,6 +71,35 @@
         <div class="gx-card">
           <div class="gx-label"><span>Network</span><span id="net-val">12 MB/s</span></div>
           <div class="progress-bar"><div class="progress-fill" id="net-bar"></div></div>
+        </div>
+      </section>
+
+      <!-- Панель настроек -->
+      <section class="settings-panel" id="settings-panel">
+        <h3>НАСТРОЙКИ</h3>
+
+        <div class="settings-group">
+          <h4>Цветовая тема (8 тем)</h4>
+          <div class="themes-grid" id="themes-grid"></div>
+        </div>
+
+        <div class="settings-group">
+          <h4>Стиль строк поиска</h4>
+          <div class="style-options" id="search-style-options">
+            <button class="opt-btn" data-style="pill">Pill</button>
+            <button class="opt-btn" data-style="cyber">Cyber</button>
+            <button class="opt-btn" data-style="glass">Glass</button>
+            <button class="opt-btn" data-style="minimal">Minimal</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h4>Виджеты на стартовой</h4>
+          <label class="toggle-row"><span>🕒 Часы и дата</span><input type="checkbox" data-widget="clock" checked></label>
+          <label class="toggle-row"><span>🌤️ Погода / Статус</span><input type="checkbox" data-widget="weather" checked></label>
+          <label class="toggle-row"><span>📝 Быстрые заметки</span><input type="checkbox" data-widget="notes" checked></label>
+          <label class="toggle-row"><span>🎧 Мини-плеер</span><input type="checkbox" data-widget="player" checked></label>
+          <label class="toggle-row"><span>📰 Газета JDM Racing</span><input type="checkbox" data-widget="jdmNews" checked></label>
         </div>
       </section>
 
