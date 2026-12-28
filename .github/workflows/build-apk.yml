@@ -1,0 +1,58 @@
+name: Build Dynamic RED APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Capacitor dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare www bundle
+        run: |
+          rm -rf www
+          mkdir -p www
+          cp index.html style.css script.js avatar.svg www/
+
+      - name: Init & sync Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap init "Dynamic RED" "com.r3tr0009.dynamicred" --web-dir www
+            npx cap add android
+          else
+            npx cap sync android
+          fi
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dynamic-RED-APK
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
