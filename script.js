@@ -1,4 +1,13 @@
-const { ipcRenderer } = require('electron');
+const hasRequire = typeof require === 'function';
+let ipcRenderer = null;
+
+if (hasRequire) {
+  try {
+    ({ ipcRenderer } = require('electron'));
+  } catch (_err) {
+    ipcRenderer = null;
+  }
+}
 
 const viewport = document.getElementById('viewport');
 const urlInput = document.getElementById('url-input');
@@ -10,7 +19,7 @@ let activeTabId = null;
 let counter = 0;
 
 function normalizeUrl(raw) {
-  const val = raw.trim();
+  const val = (raw || '').trim();
   if (!val) return 'dynamic://speed-dial';
   if (val.startsWith('dynamic://')) return val;
   if (/^https?:\/\//i.test(val)) return val;
@@ -71,7 +80,7 @@ function renderTabPane(tab, url) {
     tab.title = '⚡ Speed Dial';
     tab.tabEl.querySelector('span').textContent = tab.title;
     tab.paneEl = createSpeedDialElement(tab);
-  } else {
+  } else if (ipcRenderer) {
     tab.isWebview = true;
     tab.url = url;
     const wv = document.createElement('webview');
@@ -93,6 +102,15 @@ function renderTabPane(tab, url) {
     });
 
     tab.paneEl = wv;
+  } else {
+    tab.isWebview = false;
+    tab.url = url;
+    tab.title = url;
+    tab.tabEl.querySelector('span').textContent = tab.title;
+    const iframe = document.createElement('iframe');
+    iframe.className = 'tab-pane';
+    iframe.src = url;
+    tab.paneEl = iframe;
   }
 
   viewport.appendChild(tab.paneEl);
@@ -141,7 +159,9 @@ function closeTab(id) {
 }
 
 document.getElementById('new-tab-btn').addEventListener('click', () => createTab());
-document.getElementById('open-github-btn').addEventListener('click', () => createTab('https://github.com/R3tr0-009/Dynamic-RED', '🐙 GitHub'));
+document.getElementById('open-github-btn').addEventListener('click', () =>
+  createTab('https://github.com/R3tr0-009/Dynamic-RED', '🐙 GitHub')
+);
 
 urlInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && activeTabId) navigateTab(activeTabId, urlInput.value);
@@ -162,11 +182,17 @@ document.getElementById('btn-reload').addEventListener('click', () => {
   else renderTabPane(tab, tab.url);
 });
 
-ipcRenderer.on('open-in-new-tab', (_event, url) => createTab(url, '🌐 Загрузка...'));
+if (ipcRenderer) {
+  ipcRenderer.on('open-in-new-tab', (_event, url) => createTab(url, '🌐 Загрузка...'));
+}
 
-document.getElementById('win-min').addEventListener('click', () => ipcRenderer.send('win-action', 'minimize'));
-document.getElementById('win-max').addEventListener('click', () => ipcRenderer.send('win-action', 'maximize'));
-document.getElementById('win-close').addEventListener('click', () => ipcRenderer.send('win-action', 'close'));
+const winMin = document.getElementById('win-min');
+const winMax = document.getElementById('win-max');
+const winClose = document.getElementById('win-close');
+
+if (winMin) winMin.addEventListener('click', () => ipcRenderer && ipcRenderer.send('win-action', 'minimize'));
+if (winMax) winMax.addEventListener('click', () => ipcRenderer && ipcRenderer.send('win-action', 'maximize'));
+if (winClose) winClose.addEventListener('click', () => ipcRenderer && ipcRenderer.send('win-action', 'close'));
 
 document.getElementById('toggle-gx').addEventListener('click', (e) => {
   gxPanel.classList.toggle('open');
@@ -183,51 +209,45 @@ setInterval(() => {
   const cpu = Math.floor(20 + Math.random() * 45);
   const ram = (3.2 + Math.random() * 2.5).toFixed(1);
   const net = (5 + Math.random() * 25).toFixed(1);
-  document.getElementById('cpu-val').textContent = cpu + '%';
-  document.getElementById('cpu-bar').style.width = cpu + '%';
-  document.getElementById('ram-val').textContent = ram + ' GB';
-  document.getElementById('ram-bar').style.width = (ram / 16 * 100) + '%';
-  document.getElementById('net-val').textContent = net + ' MB/s';
-  document.getElementById('net-bar').style.width = Math.min(net * 3, 100) + '%';
+  const cpuVal = document.getElementById('cpu-val');
+  const cpuBar = document.getElementById('cpu-bar');
+  const ramVal = document.getElementById('ram-val');
+  const ramBar = document.getElementById('ram-bar');
+  const netVal = document.getElementById('net-val');
+  const netBar = document.getElementById('net-bar');
+  if (cpuVal) cpuVal.textContent = cpu + '%';
+  if (cpuBar) cpuBar.style.width = cpu + '%';
+  if (ramVal) ramVal.textContent = ram + ' GB';
+  if (ramBar) ramBar.style.width = (ram / 16 * 100) + '%';
+  if (netVal) netVal.textContent = net + ' MB/s';
+  if (netBar) netBar.style.width = Math.min(net * 3, 100) + '%';
 }, 1500);
 
 const canvas = document.getElementById('bg-canvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas ? canvas.getContext('2d') : null;
 let fxEnabled = true;
+let particles = [];
 
 function resize() {
+  if (!canvas) return;
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 }
-resize();
-window.addEventListener('resize', resize);
 
-const particles = Array.from({ length: 50 }, () => ({
-  x: Math.random() * canvas.width,
-  y: Math.random() * canvas.height,
-  r: Math.random() * 2 + 1,
-  dx: (Math.random() - 0.5) * 0.6,
-  dy: (Math.random() - 0.5) * 0.6
-}));
+if (canvas && ctx) {
+  resize();
+  window.addEventListener('resize', resize);
+  particles = Array.from({ length: 50 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 2 + 1,
+    dx: (Math.random() - 0.5) * 0.6,
+    dy: (Math.random() - 0.5) * 0.6
+  }));
 
-document.getElementById('toggle-fx').addEventListener('click', () => (fxEnabled = !fxEnabled));
+  const toggleFx = document.getElementById('toggle-fx');
+  if (toggleFx) toggleFx.addEventListener('click', () => (fxEnabled = !fxEnabled));
 
-function animate() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (fxEnabled) {
-    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--accent').trim();
-    particles.forEach((p) => {
-      p.x += p.dx;
-      p.y += p.dy;
-      if (p.x < 0 || p.x > canvas.width) p.dx *= -1;
-      if (p.y < 0 || p.y > canvas.height) p.dy *= -1;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-  }
-  requestAnimationFrame(animate);
-}
-animate();
-
-createTab('dynamic://speed-dial', '⚡ Speed Dial');
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (fxEnabled
